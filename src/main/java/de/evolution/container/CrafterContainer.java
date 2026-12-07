@@ -44,6 +44,7 @@ public class CrafterContainer extends Container {
         this.tileEntity = tileEntity;
         this.world = playerInventory.player.world;
         this.pos = tileEntity.getPos();
+        tileEntity.updateRecipePreview();
 
         // 3x3 Crafter-Inventar
         for (int row = 0; row < 3; row++) {
@@ -60,6 +61,24 @@ public class CrafterContainer extends Container {
                 );
             }
         }
+
+        // Ergebnisvorschau (nicht entnehmbar)
+        this.addSlot(new SlotItemHandler(
+                tileEntity.getPreviewInventory(),
+                0,
+                134,
+                35
+        ) {
+            @Override
+            public boolean canTakeStack(PlayerEntity player) {
+                return false;
+            }
+
+            @Override
+            public boolean isItemValid(ItemStack stack) {
+                return false;
+            }
+        });
 
         // Spielerinventar
         for (int row = 0; row < 3; row++) {
@@ -146,4 +165,9 @@ public class CrafterContainer extends Container {
     public ItemStack transferStackInSlot(PlayerEntity player, int index) {
         return ItemStack.EMPTY;
     }
+
+    public CrafterTileEntity getTileEntity() {
+        return tileEntity;
+    }
+
 }

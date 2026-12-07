@@ -8,6 +8,14 @@ import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.CapabilityItemHandler;
+import net.minecraft.inventory.CraftingInventory;
+import net.minecraft.inventory.container.Container;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.IRecipe;
+import net.minecraft.item.crafting.IRecipeType;
+import net.minecraft.entity.player.ServerPlayerEntity;
+import de.evolution.container.CrafterContainer;
 
 public class CrafterTileEntity extends TileEntity {
 
@@ -23,11 +31,31 @@ public class CrafterTileEntity extends TileEntity {
         @Override
         protected void onContentsChanged(int slot) {
             markDirty();
+            updateRecipePreview();
         }
     };
 
     private LazyOptional<IItemHandler> inventoryCapability =
             LazyOptional.of(() -> inventory);
+
+    private final CraftingInventory recipeInventory =
+            new CraftingInventory(new Container(null, -1) {
+
+                @Override
+                public boolean canInteractWith(PlayerEntity player) {
+                    return false;
+                }
+
+            }, 3, 3);
+
+    private final ItemStackHandler previewInventory =
+            new ItemStackHandler(1) {
+
+                @Override
+                public boolean isItemValid(int slot, ItemStack stack) {
+                    return false;
+                }
+            };
 
     public CrafterTileEntity() {
         super(de.evolution.registry.ModTileEntities.CRAFTER.get());
@@ -45,6 +73,7 @@ public class CrafterTileEntity extends TileEntity {
         if (slot >= 0 && slot < 9) {
             disabledSlots[slot] = disabled;
             markDirty();
+            updateRecipePreview();
         }
     }
 
@@ -100,4 +129,85 @@ public class CrafterTileEntity extends TileEntity {
         super.invalidateCaps();
         inventoryCapability.invalidate();
     }
+
+    public IRecipe<CraftingInventory> getCurrentRecipe() {
+
+        if (world == null) {
+            return null;
+        }
+
+        // Crafter-Inventar in das Rezept-Raster übertragen
+        for (int i = 0; i < 9; i++) {
+
+            if (disabledSlots[i]) {
+                recipeInventory.setInventorySlotContents(
+                        i,
+                        ItemStack.EMPTY
+                );
+            } else {
+                recipeInventory.setInventorySlotContents(
+                        i,
+                        inventory.getStackInSlot(i).copy()
+                );
+            }
+        }
+
+        // Passendes Minecraft-Rezept suchen
+        return world.getRecipeManager()
+                .getRecipe(IRecipeType.CRAFTING, recipeInventory, world)
+                .orElse(null);
+    }
+    public ItemStackHandler getPreviewInventory() {
+        return previewInventory;
+    }
+
+    public void updateRecipePreview() {
+        if (world == null || world.isRemote) {
+            return;
+        }
+
+        IRecipe<CraftingInventory> recipe = getCurrentRecipe();
+
+        ItemStack result = ItemStack.EMPTY;
+
+        if (recipe != null) {
+            result = recipe.getCraftingResult(recipeInventory).copy();
+        }
+
+        previewInventory.setStackInSlot(0, result);
+
+        syncPreviewToViewers();
+    }
+
+    private void notifyUpdate() {
+        if (world != null && !world.isRemote) {
+            world.notifyBlockUpdate(
+                    pos,
+                    getBlockState(),
+                    getBlockState(),
+                    3
+            );
+        }
+    }
+
+    private void syncPreviewToViewers() {
+        if (world == null || world.isRemote) {
+            return;
+        }
+
+        for (PlayerEntity player : world.getPlayers()) {
+            if (player instanceof ServerPlayerEntity) {
+                if (player.openContainer instanceof CrafterContainer) {
+
+                    CrafterContainer container =
+                            (CrafterContainer) player.openContainer;
+
+                    if (container.getTileEntity() == this) {
+                        container.detectAndSendChanges();
+                    }
+                }
+            }
+        }
+    }
+
 }
