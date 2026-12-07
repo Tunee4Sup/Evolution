@@ -55,12 +55,8 @@ public class CrafterContainer extends Container {
                         slot,
                         62 + col * 18,
                         17 + row * 18
-                ) {
-                    @Override
-                    public boolean isEnabled() {
-                        return !tileEntity.isSlotDisabled(this.getSlotIndex());
-                    }
-                });
+                    )
+                );
             }
         }
 
@@ -87,6 +83,29 @@ public class CrafterContainer extends Container {
         }
     }
 
+
+    @Override
+    public ItemStack slotClick(
+            int slotId,
+            int dragType,
+            net.minecraft.inventory.container.ClickType clickType,
+            PlayerEntity player) {
+
+        if (slotId >= 0 && slotId < 9
+                && clickType == net.minecraft.inventory.container.ClickType.PICKUP
+                && dragType == 1
+                && player.inventory.getItemStack().isEmpty()
+                && tileEntity.getInventory().getStackInSlot(slotId).isEmpty()) {
+
+            boolean disabled = tileEntity.isSlotDisabled(slotId);
+
+            tileEntity.setSlotDisabled(slotId, !disabled);
+
+            return ItemStack.EMPTY;
+        }
+
+        return super.slotClick(slotId, dragType, clickType, player);
+    }
 
     @Override
     public boolean canInteractWith(PlayerEntity player) {
