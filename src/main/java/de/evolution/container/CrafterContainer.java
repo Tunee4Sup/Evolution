@@ -127,6 +127,12 @@ public class CrafterContainer extends Container {
         return super.slotClick(slotId, dragType, clickType, player);
     }
 
+    public boolean isSlotDisabled(int slot) {
+        return this.inventorySlots.get(slot) != null
+                && this.inventorySlots.get(slot).getStack().isEmpty()
+                && this.tileEntity.isSlotDisabled(slot);
+    }
+
     @Override
     public boolean canInteractWith(PlayerEntity player) {
         return isWithinUsableDistance(
