@@ -54,7 +54,7 @@ public class CrafterContainer extends Container {
                 this.addSlot(new SlotItemHandler(
                         tileEntity.getInventory(),
                         slot,
-                        62 + col * 18,
+                        26 + col * 18,
                         17 + row * 18
                     )
                 );
