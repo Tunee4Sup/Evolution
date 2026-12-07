@@ -1,0 +1,9 @@
+{
+  "parent": "evolution:block/crafter_triggered",
+  "textures": {
+    "top": "evolution:block/crafter_top_crafting",
+    "north": "evolution:block/crafter_north_crafting",
+    "east": "evolution:block/crafter_east_crafting",
+    "west": "evolution:block/crafter_west_crafting"
+  }
+}

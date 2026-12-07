@@ -1,0 +1,67 @@
+{
+  "variants": {
+    "facing=north,triggered=false,crafting=false": {
+      "model": "evolution:block/crafter"
+    },
+    "facing=north,triggered=true,crafting=false": {
+      "model": "evolution:block/crafter_triggered"
+    },
+    "facing=north,triggered=false,crafting=true": {
+      "model": "evolution:block/crafter_crafting"
+    },
+    "facing=north,triggered=true,crafting=true": {
+      "model": "evolution:block/crafter_crafting_triggered"
+    },
+
+    "facing=east,triggered=false,crafting=false": {
+      "model": "evolution:block/crafter",
+      "y": 90
+    },
+    "facing=east,triggered=true,crafting=false": {
+      "model": "evolution:block/crafter_triggered",
+      "y": 90
+    },
+    "facing=east,triggered=false,crafting=true": {
+      "model": "evolution:block/crafter_crafting",
+      "y": 90
+    },
+    "facing=east,triggered=true,crafting=true": {
+      "model": "evolution:block/crafter_crafting_triggered",
+      "y": 90
+    },
+
+    "facing=south,triggered=false,crafting=false": {
+      "model": "evolution:block/crafter",
+      "y": 180
+    },
+    "facing=south,triggered=true,crafting=false": {
+      "model": "evolution:block/crafter_triggered",
+      "y": 180
+    },
+    "facing=south,triggered=false,crafting=true": {
+      "model": "evolution:block/crafter_crafting",
+      "y": 180
+    },
+    "facing=south,triggered=true,crafting=true": {
+      "model": "evolution:block/crafter_crafting_triggered",
+      "y": 180
+    },
+
+    "facing=west,triggered=false,crafting=false": {
+      "model": "evolution:block/crafter",
+      "y": 270
+    },
+    "facing=west,triggered=true,crafting=false": {
+      "model": "evolution:block/crafter_triggered",
+      "y": 270
+    },
+    "facing=west,triggered=false,crafting=true": {
+      "model": "evolution:block/crafter_crafting",
+      "y": 270
+    },
+    "facing=west,triggered=true,crafting=true": {
+      "model": "evolution:block/crafter_crafting_triggered",
+      "y": 270
+    }
+  }
+}
