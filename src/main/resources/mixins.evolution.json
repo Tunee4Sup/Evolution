@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "de.evolution.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "refmap": "mixins.evolution.refmap.json",
+  "mixins": [
+    "FireworkRocketEntityMixin"
+  ],
+  "client": [],
+  "server": []
+}

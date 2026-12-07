@@ -1,0 +1,109 @@
+
+package de.evolution.blocks;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.SoundType;
+import net.minecraft.block.material.Material;
+import net.minecraft.item.BlockItemUseContext;
+import net.minecraft.state.StateContainer;
+import net.minecraft.state.properties.BlockStateProperties;
+import net.minecraft.state.DirectionProperty;
+import net.minecraft.state.BooleanProperty;
+import net.minecraft.util.Direction;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.IBlockReader;
+import de.evolution.container.CrafterContainer;
+import net.minecraft.world.World;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.ServerPlayerEntity;
+import net.minecraft.inventory.container.SimpleNamedContainerProvider;
+import net.minecraft.util.ActionResultType;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.BlockRayTraceResult;
+import net.minecraft.util.text.TranslationTextComponent;
+import net.minecraftforge.fml.network.NetworkHooks;
+
+
+public class CrafterBlock extends Block {
+
+    public static final DirectionProperty FACING =
+            BlockStateProperties.HORIZONTAL_FACING;
+
+    public static final BooleanProperty TRIGGERED =
+            BooleanProperty.create("triggered");
+
+    public static final BooleanProperty CRAFTING =
+            BooleanProperty.create("crafting");
+
+    public CrafterBlock() {
+        super(Block.Properties.create(Material.ROCK)
+                .hardnessAndResistance(3.5F)
+                .sound(SoundType.STONE));
+
+        this.setDefaultState(this.stateContainer.getBaseState()
+                .with(FACING, Direction.NORTH)
+                .with(TRIGGERED, false)
+                .with(CRAFTING, false));
+    }
+
+    @Override
+    protected void fillStateContainer(
+            StateContainer.Builder<Block, BlockState> builder) {
+        builder.add(FACING, TRIGGERED, CRAFTING);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockItemUseContext context) {
+        return this.getDefaultState()
+                .with(FACING, context.getPlacementHorizontalFacing().getOpposite());
+    }
+
+    @Override
+    public boolean hasTileEntity(BlockState state) {
+        return true;
+    }
+
+    @Override
+    public TileEntity createTileEntity(BlockState state, IBlockReader world) {
+        return new CrafterTileEntity();
+    }
+
+    @Override
+    public ActionResultType onBlockActivated(
+            BlockState state,
+            World world,
+            BlockPos pos,
+            PlayerEntity player,
+            Hand hand,
+            BlockRayTraceResult hit) {
+
+        System.out.println("========== CRAFTER ANGEKLICKT ==========");
+
+        if (world.isRemote) {
+            return ActionResultType.SUCCESS;
+        }
+
+        TileEntity tile = world.getTileEntity(pos);
+
+        if (tile instanceof CrafterTileEntity) {
+
+            NetworkHooks.openGui(
+                    (ServerPlayerEntity) player,
+                    new SimpleNamedContainerProvider(
+                            (windowId, playerInventory, serverPlayer) ->
+                                    new CrafterContainer(
+                                            windowId,
+                                            playerInventory,
+                                            (CrafterTileEntity) tile
+                                    ),
+                            new TranslationTextComponent("container.evolution.crafter")
+                    ),
+                    pos
+            );
+        }
+
+        return ActionResultType.CONSUME;
+    }
+}
