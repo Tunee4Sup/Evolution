@@ -58,6 +58,26 @@ public class CrafterBlock extends Block {
     }
 
     @Override
+    public boolean hasComparatorInputOverride(BlockState state) {
+        return true;
+    }
+
+    @Override
+    public int getComparatorInputOverride(
+            BlockState state,
+            World world,
+            BlockPos pos
+    ) {
+        TileEntity tile = world.getTileEntity(pos);
+
+        if (tile instanceof CrafterTileEntity) {
+            return ((CrafterTileEntity) tile).getComparatorOutput();
+        }
+
+        return 0;
+    }
+
+    @Override
     public BlockState getStateForPlacement(BlockItemUseContext context) {
         return this.getDefaultState()
                 .with(FACING, context.getNearestLookingDirection().getOpposite());

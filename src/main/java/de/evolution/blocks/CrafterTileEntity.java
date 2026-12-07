@@ -38,6 +38,13 @@ public class CrafterTileEntity extends TileEntity {
         protected void onContentsChanged(int slot) {
             markDirty();
             updateRecipePreview();
+
+            if (world != null && !world.isRemote) {
+                world.updateComparatorOutputLevel(
+                        pos,
+                        getBlockState().getBlock()
+                );
+            }
         }
     };
 
@@ -166,6 +173,13 @@ public class CrafterTileEntity extends TileEntity {
             disabledSlots[slot] = disabled;
             markDirty();
             updateRecipePreview();
+
+            if (world != null && !world.isRemote) {
+                world.updateComparatorOutputLevel(
+                        pos,
+                        getBlockState().getBlock()
+                );
+            }
         }
     }
 
@@ -282,6 +296,19 @@ public class CrafterTileEntity extends TileEntity {
         }
     }
 
+    public int getComparatorOutput() {
+        int signal = 0;
+
+        for (int i = 0; i < 9; i++) {
+            if (disabledSlots[i]
+                    || !inventory.getStackInSlot(i).isEmpty()) {
+                signal++;
+            }
+        }
+
+        return signal;
+    }
+
     private void syncPreviewToViewers() {
         if (world == null || world.isRemote) {
             return;
@@ -353,12 +380,6 @@ public class CrafterTileEntity extends TileEntity {
         // Crafting-Ergebnis erstellen
         ItemStack result = recipe.getCraftingResult(recipeInventory).copy();
 
-        world.setBlockState(
-                pos,
-                getBlockState().with(CrafterBlock.CRAFTING, true),
-                3
-        );
-
         if (result.isEmpty()) {
             return;
         }
@@ -391,38 +412,29 @@ public class CrafterTileEntity extends TileEntity {
             ItemStack ingredient = inventory.getStackInSlot(i);
 
             if (!ingredient.isEmpty()) {
-
                 ingredient.shrink(1);
-
-                if (ingredient.isEmpty()) {
-                    inventory.setStackInSlot(i, remainingItems.get(i).copy());
-                }
             }
         }
 
-        // Ergebnis vor dem Crafter auswerfen
+        // Ausgaberichtung bestimmen
         Direction facing = getBlockState()
                 .get(CrafterBlock.FACING);
 
         double x = pos.getX() + 0.5 + facing.getXOffset() * 0.7;
-        double y = pos.getY() + 0.5;
+        double y = pos.getY() + 0.5 + facing.getYOffset() * 0.7;
         double z = pos.getZ() + 0.5 + facing.getZOffset() * 0.7;
 
-        // Zuerst versuchen, das Ergebnis in den Container einzufügen
+        double speed = 0.4;
+
+        // Ergebnis zuerst in den Container einzufügen versuchen
         ItemStack remaining = insertIntoFront(result, facing);
 
-        // Nur nicht eingefügte Items auswerfen
+        // Nicht eingefügtes Ergebnis auswerfen
         if (!remaining.isEmpty()) {
 
             ItemEntity output = new ItemEntity(
-                    world,
-                    x,
-                    y,
-                    z,
-                    remaining
+                    world, x, y, z, remaining
             );
-
-            double speed = 0.4;
 
             output.setMotion(
                     facing.getXOffset() * speed,
@@ -431,6 +443,32 @@ public class CrafterTileEntity extends TileEntity {
             );
 
             world.addEntity(output);
+        }
+
+        // Übrige Items (z. B. leere Eimer) ebenfalls ausgeben
+        for (ItemStack leftover : remainingItems) {
+
+            if (leftover.isEmpty()) {
+                continue;
+            }
+
+            ItemStack leftoverRemaining =
+                    insertIntoFront(leftover.copy(), facing);
+
+            if (!leftoverRemaining.isEmpty()) {
+
+                ItemEntity output = new ItemEntity(
+                        world, x, y, z, leftoverRemaining
+                );
+
+                output.setMotion(
+                        facing.getXOffset() * speed,
+                        facing.getYOffset() * speed + 0.1,
+                        facing.getZOffset() * speed
+                );
+
+                world.addEntity(output);
+            }
         }
 
         // Vorschau aktualisieren
