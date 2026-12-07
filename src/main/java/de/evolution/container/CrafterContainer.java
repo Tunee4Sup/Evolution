@@ -14,6 +14,7 @@ import net.minecraft.world.World;
 import net.minecraft.network.PacketBuffer;
 import de.evolution.registry.ModContainers;
 import net.minecraftforge.items.SlotItemHandler;
+import net.minecraft.util.IIntArray;
 
 public class CrafterContainer extends Container {
 
@@ -81,6 +82,25 @@ public class CrafterContainer extends Container {
                     142
             ));
         }
+
+        // Synchronisierung der neun deaktivierten Slots
+        this.trackIntArray(new IIntArray() {
+
+            @Override
+            public int get(int index) {
+                return tileEntity.isSlotDisabled(index) ? 1 : 0;
+            }
+
+            @Override
+            public void set(int index, int value) {
+                tileEntity.setSlotDisabled(index, value != 0);
+            }
+
+            @Override
+            public int size() {
+                return 9;
+            }
+        });
     }
 
 
