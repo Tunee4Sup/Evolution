@@ -26,12 +26,13 @@ import net.minecraft.util.text.TranslationTextComponent;
 import net.minecraftforge.fml.network.NetworkHooks;
 import net.minecraft.world.server.ServerWorld;
 import java.util.Random;
+import net.minecraft.item.ItemStack;
+import net.minecraft.entity.item.ItemEntity;
 
 
 public class CrafterBlock extends Block {
 
-    public static final DirectionProperty FACING =
-            BlockStateProperties.HORIZONTAL_FACING;
+    public static final DirectionProperty FACING = BlockStateProperties.FACING;
 
     public static final BooleanProperty TRIGGERED =
             BooleanProperty.create("triggered");
@@ -59,7 +60,7 @@ public class CrafterBlock extends Block {
     @Override
     public BlockState getStateForPlacement(BlockItemUseContext context) {
         return this.getDefaultState()
-                .with(FACING, context.getPlacementHorizontalFacing().getOpposite());
+                .with(FACING, context.getNearestLookingDirection().getOpposite());
     }
 
     @Override
@@ -80,9 +81,6 @@ public class CrafterBlock extends Block {
             PlayerEntity player,
             Hand hand,
             BlockRayTraceResult hit) {
-
-        System.out.println("========== CRAFTER ANGEKLICKT ==========");
-
         if (world.isRemote) {
             return ActionResultType.SUCCESS;
         }
@@ -147,6 +145,54 @@ public class CrafterBlock extends Block {
                     3
             );
         }
+    }
+
+    @Override
+    public void onReplaced(
+            BlockState state,
+            World world,
+            BlockPos pos,
+            BlockState newState,
+            boolean isMoving) {
+
+        // Nur droppen, wenn der Block tatsächlich ersetzt wird
+        // und nicht nur seine Eigenschaften geändert werden.
+        if (state.getBlock() != newState.getBlock()) {
+
+            TileEntity tile = world.getTileEntity(pos);
+
+            if (!world.isRemote && tile instanceof CrafterTileEntity) {
+
+                CrafterTileEntity crafter = (CrafterTileEntity) tile;
+
+                for (int i = 0; i < crafter.getInventory().getSlots(); i++) {
+
+                    ItemStack stack =
+                            crafter.getInventory().getStackInSlot(i);
+
+                    if (!stack.isEmpty()) {
+
+                        ItemEntity item = new ItemEntity(
+                                world,
+                                pos.getX() + 0.5,
+                                pos.getY() + 0.5,
+                                pos.getZ() + 0.5,
+                                stack.copy()
+                        );
+
+                        world.addEntity(item);
+
+                        // Verhindert doppelte Drops
+                        crafter.getInventory().setStackInSlot(
+                                i,
+                                ItemStack.EMPTY
+                        );
+                    }
+                }
+            }
+        }
+
+        super.onReplaced(state, world, pos, newState, isMoving);
     }
 
     @Override

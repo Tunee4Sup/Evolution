@@ -20,6 +20,8 @@ import net.minecraft.entity.item.ItemEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.vector.Vector3d;
 import net.minecraft.util.NonNullList;
+import net.minecraftforge.items.CapabilityItemHandler;
+import net.minecraftforge.items.IItemHandler;
 
 public class CrafterTileEntity extends TileEntity {
 
@@ -39,8 +41,94 @@ public class CrafterTileEntity extends TileEntity {
         }
     };
 
+    private final IItemHandler automationHandler = new IItemHandler() {
+
+        private int getPreferredSlot(ItemStack stack) {
+
+            int firstEmpty = -1;
+            int smallestStack = -1;
+            int smallestCount = Integer.MAX_VALUE;
+
+            for (int i = 0; i < 9; i++) {
+
+                if (disabledSlots[i]) {
+                    continue;
+                }
+
+                ItemStack current = inventory.getStackInSlot(i);
+
+                // Ersten leeren Slot merken
+                if (current.isEmpty()) {
+                    if (firstEmpty == -1) {
+                        firstEmpty = i;
+                    }
+                    continue;
+                }
+
+                // Kleinsten passenden Stapel suchen
+                if (ItemStack.areItemsEqual(current, stack)
+                        && ItemStack.areItemStackTagsEqual(current, stack)
+                        && current.getCount() < current.getMaxStackSize()
+                        && current.getCount() < smallestCount) {
+
+                    smallestCount = current.getCount();
+                    smallestStack = i;
+                }
+            }
+
+            if (firstEmpty != -1) {
+                return firstEmpty;
+            }
+
+            return smallestStack;
+        }
+
+        @Override
+        public int getSlots() {
+            return 9;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return inventory.getStackInSlot(slot);
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+
+            if (stack.isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+
+            int preferredSlot = getPreferredSlot(stack);
+
+            if (slot != preferredSlot) {
+                return stack;
+            }
+
+            return inventory.insertItem(slot, stack, simulate);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return inventory.extractItem(slot, amount, simulate);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return inventory.getSlotLimit(slot);
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return !disabledSlots[slot]
+                    && slot == getPreferredSlot(stack)
+                    && inventory.isItemValid(slot, stack);
+        }
+    };
+
     private LazyOptional<IItemHandler> inventoryCapability =
-            LazyOptional.of(() -> inventory);
+            LazyOptional.of(() -> automationHandler);
 
     private final CraftingInventory recipeInventory =
             new CraftingInventory(new Container(null, -1) {
@@ -214,6 +302,41 @@ public class CrafterTileEntity extends TileEntity {
         }
     }
 
+    private ItemStack insertIntoFront(ItemStack stack, Direction facing) {
+
+        BlockPos outputPos = pos.offset(facing);
+
+        TileEntity outputTile = world.getTileEntity(outputPos);
+
+        if (outputTile == null) {
+            return stack;
+        }
+
+        IItemHandler outputHandler = outputTile
+                .getCapability(
+                        CapabilityItemHandler.ITEM_HANDLER_CAPABILITY,
+                        facing.getOpposite()
+                )
+                .orElse(null);
+
+        if (outputHandler == null) {
+            return stack;
+        }
+
+        ItemStack remaining = stack.copy();
+
+        for (int i = 0; i < outputHandler.getSlots(); i++) {
+
+            if (remaining.isEmpty()) {
+                break;
+            }
+
+            remaining = outputHandler.insertItem(i, remaining, false);
+        }
+
+        return remaining;
+    }
+
     public void craftOnce() {
 
         if (world == null || world.isRemote) {
@@ -285,15 +408,30 @@ public class CrafterTileEntity extends TileEntity {
         double y = pos.getY() + 0.5;
         double z = pos.getZ() + 0.5 + facing.getZOffset() * 0.7;
 
-        ItemEntity output = new ItemEntity(world, x, y, z, result);
+        // Zuerst versuchen, das Ergebnis in den Container einzufügen
+        ItemStack remaining = insertIntoFront(result, facing);
 
-        output.setMotion(
-                facing.getXOffset() * 0.2,
-                0.1,
-                facing.getZOffset() * 0.2
-        );
+        // Nur nicht eingefügte Items auswerfen
+        if (!remaining.isEmpty()) {
 
-        world.addEntity(output);
+            ItemEntity output = new ItemEntity(
+                    world,
+                    x,
+                    y,
+                    z,
+                    remaining
+            );
+
+            double speed = 0.4;
+
+            output.setMotion(
+                    facing.getXOffset() * speed,
+                    facing.getYOffset() * speed + 0.1,
+                    facing.getZOffset() * speed
+            );
+
+            world.addEntity(output);
+        }
 
         // Vorschau aktualisieren
         updateRecipePreview();
