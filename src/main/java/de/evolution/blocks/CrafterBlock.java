@@ -24,6 +24,8 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.BlockRayTraceResult;
 import net.minecraft.util.text.TranslationTextComponent;
 import net.minecraftforge.fml.network.NetworkHooks;
+import net.minecraft.world.server.ServerWorld;
+import java.util.Random;
 
 
 public class CrafterBlock extends Block {
@@ -106,4 +108,70 @@ public class CrafterBlock extends Block {
 
         return ActionResultType.CONSUME;
     }
+
+    @Override
+    public void neighborChanged(
+            BlockState state,
+            World world,
+            BlockPos pos,
+            Block block,
+            BlockPos fromPos,
+            boolean isMoving) {
+
+        if (world.isRemote) {
+            return;
+        }
+
+        boolean powered = world.isBlockPowered(pos);
+        boolean triggered = state.get(TRIGGERED);
+
+        if (powered && !triggered) {
+
+            world.setBlockState(
+                    pos,
+                    state.with(TRIGGERED, true),
+                    3
+            );
+
+            world.getPendingBlockTicks().scheduleTick(
+                    pos,
+                    this,
+                    4
+            );
+
+        } else if (!powered && triggered) {
+
+            world.setBlockState(
+                    pos,
+                    state.with(TRIGGERED, false),
+                    3
+            );
+        }
+    }
+
+    @Override
+    public void tick(
+            BlockState state,
+            ServerWorld world,
+            BlockPos pos,
+            Random random) {
+
+        if (state.get(CRAFTING)) {
+
+            world.setBlockState(
+                    pos,
+                    state.with(CRAFTING, false),
+                    3
+            );
+
+        } else {
+
+            TileEntity tile = world.getTileEntity(pos);
+
+            if (tile instanceof CrafterTileEntity) {
+                ((CrafterTileEntity) tile).craftOnce();
+            }
+        }
+    }
+
 }

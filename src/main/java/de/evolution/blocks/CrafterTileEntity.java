@@ -16,6 +16,10 @@ import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.item.crafting.IRecipeType;
 import net.minecraft.entity.player.ServerPlayerEntity;
 import de.evolution.container.CrafterContainer;
+import net.minecraft.entity.item.ItemEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.vector.Vector3d;
+import net.minecraft.util.NonNullList;
 
 public class CrafterTileEntity extends TileEntity {
 
@@ -210,4 +214,88 @@ public class CrafterTileEntity extends TileEntity {
         }
     }
 
+    public void craftOnce() {
+
+        if (world == null || world.isRemote) {
+            return;
+        }
+
+        // Rezept suchen
+        IRecipe<CraftingInventory> recipe = getCurrentRecipe();
+
+        if (recipe == null) {
+            return;
+        }
+
+        // Crafting-Ergebnis erstellen
+        ItemStack result = recipe.getCraftingResult(recipeInventory).copy();
+
+        world.setBlockState(
+                pos,
+                getBlockState().with(CrafterBlock.CRAFTING, true),
+                3
+        );
+
+        if (result.isEmpty()) {
+            return;
+        }
+
+        // Crafting-Textur einschalten
+        world.setBlockState(
+                pos,
+                getBlockState().with(CrafterBlock.CRAFTING, true),
+                3
+        );
+
+        // Textur nach 2 Spielticks zurücksetzen
+        world.getPendingBlockTicks().scheduleTick(
+                pos,
+                getBlockState().getBlock(),
+                2
+        );
+
+        // Verbleibende Items des Rezepts ermitteln
+        NonNullList<ItemStack> remainingItems =
+                recipe.getRemainingItems(recipeInventory);
+
+        // Zutaten verbrauchen
+        for (int i = 0; i < 9; i++) {
+
+            if (disabledSlots[i]) {
+                continue;
+            }
+
+            ItemStack ingredient = inventory.getStackInSlot(i);
+
+            if (!ingredient.isEmpty()) {
+
+                ingredient.shrink(1);
+
+                if (ingredient.isEmpty()) {
+                    inventory.setStackInSlot(i, remainingItems.get(i).copy());
+                }
+            }
+        }
+
+        // Ergebnis vor dem Crafter auswerfen
+        Direction facing = getBlockState()
+                .get(CrafterBlock.FACING);
+
+        double x = pos.getX() + 0.5 + facing.getXOffset() * 0.7;
+        double y = pos.getY() + 0.5;
+        double z = pos.getZ() + 0.5 + facing.getZOffset() * 0.7;
+
+        ItemEntity output = new ItemEntity(world, x, y, z, result);
+
+        output.setMotion(
+                facing.getXOffset() * 0.2,
+                0.1,
+                facing.getZOffset() * 0.2
+        );
+
+        world.addEntity(output);
+
+        // Vorschau aktualisieren
+        updateRecipePreview();
+    }
 }
