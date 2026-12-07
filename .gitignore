@@ -1,25 +1,17 @@
-# eclipse
-bin
-*.launch
-.settings
-.metadata
-.classpath
-.project
+# Gradle
+.gradle/
+build/
 
-# idea
-out
-*.ipr
-*.iws
-*.iml
-.idea
+# IntelliJ
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/shelf/
 
-# gradle
-build
-.gradle
+# Minecraft Entwicklungsumgebung
+run/
 
-# other
-eclipse
-run
+# Java
+*.class
 
-# Files from Forge MDK
-forge*changelog.txt
+# Windows
+Thumbs.db
