@@ -6,6 +6,7 @@ import de.evolution.registry.ModItems;
 import de.evolution.registry.ModTileEntities;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import de.evolution.registry.ModSounds;
 
 @Mod(Evolution.MOD_ID)
 public class Evolution {
@@ -27,6 +28,10 @@ public class Evolution {
         );
 
         ModContainers.CONTAINERS.register(
+                FMLJavaModLoadingContext.get().getModEventBus()
+        );
+
+        ModSounds.SOUND_EVENTS.register(
                 FMLJavaModLoadingContext.get().getModEventBus()
         );
 

@@ -22,6 +22,11 @@ import net.minecraft.util.math.vector.Vector3d;
 import net.minecraft.util.NonNullList;
 import net.minecraftforge.items.CapabilityItemHandler;
 import net.minecraftforge.items.IItemHandler;
+import de.evolution.registry.ModSounds;
+import net.minecraft.util.SoundCategory;
+import net.minecraft.particles.ParticleTypes;
+import net.minecraft.world.server.ServerWorld;
+
 
 public class CrafterTileEntity extends TileEntity {
 
@@ -267,21 +272,27 @@ public class CrafterTileEntity extends TileEntity {
         return previewInventory;
     }
 
+
     public void updateRecipePreview() {
         if (world == null || world.isRemote) {
             return;
         }
 
-        IRecipe<CraftingInventory> recipe = getCurrentRecipe();
-
+        // Standardmäßig keine Vorschau anzeigen
         ItemStack result = ItemStack.EMPTY;
 
+        // Rezept suchen
+        IRecipe<CraftingInventory> recipe = getCurrentRecipe();
+
+        // Falls ein Rezept existiert, Ergebnis berechnen
         if (recipe != null) {
             result = recipe.getCraftingResult(recipeInventory).copy();
         }
 
+        // Vorschau immer aktualisieren, auch wenn kein Rezept existiert
         previewInventory.setStackInSlot(0, result);
 
+        // Geöffnete GUIs synchronisieren
         syncPreviewToViewers();
     }
 
@@ -364,6 +375,7 @@ public class CrafterTileEntity extends TileEntity {
         return remaining;
     }
 
+
     public void craftOnce() {
 
         if (world == null || world.isRemote) {
@@ -374,6 +386,14 @@ public class CrafterTileEntity extends TileEntity {
         IRecipe<CraftingInventory> recipe = getCurrentRecipe();
 
         if (recipe == null) {
+            world.playSound(
+                    null,
+                    pos,
+                    ModSounds.CRAFTER_FAIL.get(),
+                    SoundCategory.BLOCKS,
+                    1.0F,
+                    1.0F
+            );
             return;
         }
 
@@ -383,6 +403,21 @@ public class CrafterTileEntity extends TileEntity {
         if (result.isEmpty()) {
             return;
         }
+
+        // Erfolgreiches Crafting
+        world.playSound(
+                null,
+                pos,
+                ModSounds.CRAFTER_CRAFT.get(),
+                SoundCategory.BLOCKS,
+                1.0F,
+                1.0F
+        );
+
+
+        // Verbleibende Items des Rezepts ermitteln
+        NonNullList<ItemStack> remainingItems =
+                recipe.getRemainingItems(recipeInventory);
 
         // Crafting-Textur einschalten
         world.setBlockState(
@@ -398,31 +433,24 @@ public class CrafterTileEntity extends TileEntity {
                 2
         );
 
-        // Verbleibende Items des Rezepts ermitteln
-        NonNullList<ItemStack> remainingItems =
-                recipe.getRemainingItems(recipeInventory);
-
-        // Zutaten verbrauchen
-        for (int i = 0; i < 9; i++) {
-
-            if (disabledSlots[i]) {
-                continue;
-            }
-
-            ItemStack ingredient = inventory.getStackInSlot(i);
-
-            if (!ingredient.isEmpty()) {
-                ingredient.shrink(1);
-            }
-        }
-
         // Ausgaberichtung bestimmen
-        Direction facing = getBlockState()
-                .get(CrafterBlock.FACING);
+        Direction facing = getBlockState().get(CrafterBlock.FACING);
 
         double x = pos.getX() + 0.5 + facing.getXOffset() * 0.7;
         double y = pos.getY() + 0.5 + facing.getYOffset() * 0.7;
         double z = pos.getZ() + 0.5 + facing.getZOffset() * 0.7;
+
+        ((ServerWorld) world).spawnParticle(
+                ParticleTypes.POOF,
+                x,
+                y,
+                z,
+                10,
+                facing.getXOffset() * 0.1,
+                facing.getYOffset() * 0.1,
+                facing.getZOffset() * 0.1,
+                0.02
+        );
 
         double speed = 0.4;
 
@@ -432,9 +460,7 @@ public class CrafterTileEntity extends TileEntity {
         // Nicht eingefügtes Ergebnis auswerfen
         if (!remaining.isEmpty()) {
 
-            ItemEntity output = new ItemEntity(
-                    world, x, y, z, remaining
-            );
+            ItemEntity output = new ItemEntity(world, x, y, z, remaining);
 
             output.setMotion(
                     facing.getXOffset() * speed,
@@ -471,7 +497,15 @@ public class CrafterTileEntity extends TileEntity {
             }
         }
 
+        // Zutaten genau einmal verbrauchen
+        for (int i = 0; i < 9; i++) {
+            if (!disabledSlots[i]) {
+                inventory.extractItem(i, 1, false);
+            }
+        }
+
         // Vorschau aktualisieren
         updateRecipePreview();
     }
+
 }

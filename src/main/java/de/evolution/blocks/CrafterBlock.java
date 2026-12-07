@@ -42,7 +42,7 @@ public class CrafterBlock extends Block {
 
     public CrafterBlock() {
         super(Block.Properties.create(Material.ROCK)
-                .hardnessAndResistance(3.5F)
+                .hardnessAndResistance(1.5F,3.5F)
                 .sound(SoundType.STONE));
 
         this.setDefaultState(this.stateContainer.getBaseState()

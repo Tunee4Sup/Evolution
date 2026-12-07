@@ -1,0 +1,12 @@
+{
+  "block.crafter.craft": {
+    "sounds": [
+      "evolution:block/crafter/craft"
+    ]
+  },
+  "block.crafter.fail": {
+    "sounds": [
+      "evolution:block/crafter/fail"
+    ]
+  }
+}
