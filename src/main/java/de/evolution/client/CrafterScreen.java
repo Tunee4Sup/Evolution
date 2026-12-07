@@ -8,12 +8,22 @@ import net.minecraft.client.gui.screen.inventory.ContainerScreen;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.text.ITextComponent;
+import de.evolution.blocks.CrafterBlock;
 
 
 public class CrafterScreen extends ContainerScreen<CrafterContainer> {
 
     private static final ResourceLocation TEXTURE =
             new ResourceLocation("evolution", "textures/gui/crafter.png");
+
+    private static final ResourceLocation DISABLED_SLOT_TEXTURE =
+            new ResourceLocation("evolution", "textures/gui/disabled_slot.png");
+
+    private static final ResourceLocation POWERED_REDSTONE =
+            new ResourceLocation("evolution", "textures/gui/powered_redstone.png");
+
+    private static final ResourceLocation UNPOWERED_REDSTONE =
+            new ResourceLocation("evolution", "textures/gui/unpowered_redstone.png");
 
     public CrafterScreen(
             CrafterContainer container,
@@ -47,7 +57,7 @@ public class CrafterScreen extends ContainerScreen<CrafterContainer> {
                 256
         );
 
-        // Deaktivierte Slots grau markieren
+        // Deaktivierte Slots anzeigen
         for (int slot = 0; slot < 9; slot++) {
 
             if (this.container.isSlotDisabled(slot)) {
@@ -58,16 +68,45 @@ public class CrafterScreen extends ContainerScreen<CrafterContainer> {
                 int x = this.guiLeft + 26 + col * 18;
                 int y = this.guiTop + 17 + row * 18;
 
-                this.func_238468_a_(
+                Minecraft.getInstance().getTextureManager()
+                        .bindTexture(DISABLED_SLOT_TEXTURE);
+
+                AbstractGui.func_238464_a_(
                         matrixStack,
                         x,
                         y,
-                        x + 16,
-                        y + 16,
-                        0x80606060,
-                        0x80606060
+                        0,
+                        0.0F,
+                        0.0F,
+                        16,
+                        16,
+                        16,
+                        16
                 );
             }
         }
+
+        // Redstone-Pfeil anzeigen
+        boolean powered = this.container.getTileEntity()
+                .getWorld()
+                .getBlockState(this.container.getTileEntity().getPos())
+                .get(CrafterBlock.TRIGGERED);
+
+        Minecraft.getInstance().getTextureManager().bindTexture(
+                powered ? POWERED_REDSTONE : UNPOWERED_REDSTONE
+        );
+
+        AbstractGui.func_238464_a_(
+                matrixStack,
+                this.guiLeft + 96,
+                this.guiTop + 35,
+                0,
+                0.0F,
+                0.0F,
+                16,
+                16,
+                16,
+                16
+        );
     }
 }

@@ -19,6 +19,22 @@
             </SchemaInfo>
           </value>
         </entry>
+        <entry key="Minecraft Data Pack Recipe">
+          <value>
+            <SchemaInfo>
+              <option name="name" value="Minecraft Data Pack Recipe" />
+              <option name="relativePathToSchema" value="https://www.schemastore.org/minecraft-recipe.json" />
+              <option name="applicationDefined" value="true" />
+              <option name="patterns">
+                <list>
+                  <Item>
+                    <option name="path" value="src/main/resources/data/evolution/recipes/crafter.json" />
+                  </Item>
+                </list>
+              </option>
+            </SchemaInfo>
+          </value>
+        </entry>
       </map>
     </state>
   </component>
