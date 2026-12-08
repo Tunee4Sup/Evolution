@@ -2,6 +2,8 @@ package de.evolution.client;
 
 import de.evolution.Evolution;
 import de.evolution.registry.ModContainers;
+import de.evolution.registry.ModEntities;
+import net.minecraftforge.fml.client.registry.RenderingRegistry;
 
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -18,6 +20,7 @@ public class ClientSetup {
 
     @SubscribeEvent
     public static void registerScreens(FMLClientSetupEvent event) {
+        RenderingRegistry.registerEntityRenderingHandler(ModEntities.AXOLOTL, AxolotlRenderer::new);
 
         event.enqueueWork(() -> {
             ScreenManager.registerFactory(

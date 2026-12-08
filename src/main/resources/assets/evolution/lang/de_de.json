@@ -1,4 +1,7 @@
 {
   "block.evolution.crafter": "Werker",
-  "container.evolution.crafter": "Werker"
+  "container.evolution.crafter": "Werker",
+  "entity.evolution.axolotl": "Axolotl",
+  "item.evolution.axolotl_spawn_egg": "Axolotl-Spawn-Ei",
+  "item.evolution.axolotl_bucket": "Axolotleimer"
 }
