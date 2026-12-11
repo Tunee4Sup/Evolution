@@ -38,6 +38,7 @@ import net.minecraft.entity.ai.goal.Goal;
 import java.util.EnumSet;
 import net.minecraft.entity.MobEntity;
 import net.minecraft.entity.monster.DrownedEntity;
+import net.minecraft.entity.monster.GuardianEntity;
 
 public class AxolotlEntity extends AnimalEntity {
     private static final DataParameter<Integer> VARIANT =
@@ -106,9 +107,17 @@ public class AxolotlEntity extends AnimalEntity {
         goalSelector.addGoal(4, new MeleeAttackGoal(this, 1.2, false));
         goalSelector.addGoal(5, new RandomSwimmingGoal(this, 1, 40));
 
-        // Feindliche Wasserkreaturen
+        // Ertrunkene
         targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(
                 this, DrownedEntity.class, 10, true, false,
+                prey -> isInWater()
+                        && prey.isInWater()
+                        && !isPlayingDead()
+        ));
+
+        // Wächter und große Wächter
+        targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(
+                this, GuardianEntity.class, 10, true, false,
                 prey -> isInWater()
                         && prey.isInWater()
                         && !isPlayingDead()

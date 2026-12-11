@@ -9,7 +9,8 @@
     "WorldEntitySpawnerMixin",
     "EntityPredicateMixin",
     "DrownedEntityMixin",
-    "MobEntityMixin"
+    "MobEntityMixin",
+    "GuardianEntityMixin"
   ],
   "client": [],
   "server": []
