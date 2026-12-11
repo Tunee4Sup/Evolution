@@ -32,12 +32,26 @@ import net.minecraft.util.math.vector.Vector3d;
 import net.minecraft.world.*;
 import net.minecraft.world.server.ServerWorld;
 import net.minecraftforge.fml.network.NetworkHooks;
+import net.minecraft.potion.EffectInstance;
+import net.minecraft.potion.Effects;
+import net.minecraft.entity.ai.goal.Goal;
+import java.util.EnumSet;
+import net.minecraft.entity.MobEntity;
+import net.minecraft.entity.monster.DrownedEntity;
 
 public class AxolotlEntity extends AnimalEntity {
     private static final DataParameter<Integer> VARIANT =
             EntityDataManager.createKey(AxolotlEntity.class, DataSerializers.VARINT);
     private static final int BLUE = 4;
     private static final int DRY_TICKS = 6000;
+    private static final DataParameter<Boolean> PLAYING_DEAD =
+            EntityDataManager.createKey(
+                    AxolotlEntity.class, DataSerializers.BOOLEAN
+            );
+
+    private static final int PLAY_DEAD_DURATION = 200;
+
+    private int playDeadTicks = 0;
 
     public AxolotlEntity(EntityType<? extends AxolotlEntity> type, World world) {
         super(type, world);
@@ -57,6 +71,16 @@ public class AxolotlEntity extends AnimalEntity {
                 && world.getFluidState(pos).isTagged(FluidTags.WATER) && world.getLight(pos) == 0;
     }
 
+    private void clearEnemyTargets() {
+        for (MobEntity mob : world.getEntitiesWithinAABB(
+                MobEntity.class,
+                this.getBoundingBox().grow(16.0D),
+                mob -> mob.getAttackTarget() == this)) {
+
+            mob.setAttackTarget(null);
+        }
+    }
+
     @Override
     public boolean isNotColliding(IWorldReader world) {
         return world.checkNoEntityCollision(this);
@@ -74,13 +98,64 @@ public class AxolotlEntity extends AnimalEntity {
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(0, new FindWaterGoal(this));
-        goalSelector.addGoal(1, new BreedGoal(this, 1));
-        goalSelector.addGoal(2, new TemptGoal(this, 1, Ingredient.fromItems(Items.TROPICAL_FISH_BUCKET), false));
-        goalSelector.addGoal(3, new MeleeAttackGoal(this, 1.2, false));
-        goalSelector.addGoal(4, new RandomSwimmingGoal(this, 1, 40));
-        targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, AbstractFishEntity.class, 50, true, false,
-                prey -> isInWater() && prey.isInWater() && !isChild() && !isInLove()));
+        goalSelector.addGoal(0, new PlayDeadGoal());
+        goalSelector.addGoal(1, new FindWaterGoal(this));
+        goalSelector.addGoal(2, new BreedGoal(this, 1));
+        goalSelector.addGoal(3, new TemptGoal(this, 1,
+                Ingredient.fromItems(Items.TROPICAL_FISH_BUCKET), false));
+        goalSelector.addGoal(4, new MeleeAttackGoal(this, 1.2, false));
+        goalSelector.addGoal(5, new RandomSwimmingGoal(this, 1, 40));
+
+        // Feindliche Wasserkreaturen
+        targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(
+                this, DrownedEntity.class, 10, true, false,
+                prey -> isInWater()
+                        && prey.isInWater()
+                        && !isPlayingDead()
+        ));
+
+        // Passive Beutetiere
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(
+                this, AbstractFishEntity.class, 50, true, false,
+                prey -> isInWater()
+                        && prey.isInWater()
+                        && !isChild()
+                        && !isInLove()
+                        && !isPlayingDead()
+        ));
+    }
+
+    private class PlayDeadGoal extends Goal {
+
+        public PlayDeadGoal() {
+            this.setMutexFlags(EnumSet.of(
+                    Goal.Flag.MOVE,
+                    Goal.Flag.LOOK,
+                    Goal.Flag.JUMP
+            ));
+        }
+
+        @Override
+        public boolean shouldExecute() {
+            return isPlayingDead();
+        }
+
+        @Override
+        public boolean shouldContinueExecuting() {
+            return isPlayingDead();
+        }
+
+        @Override
+        public void startExecuting() {
+            getNavigator().clearPath();
+            setAttackTarget(null);
+        }
+
+        @Override
+        public void tick() {
+            getNavigator().clearPath();
+            setAttackTarget(null);
+        }
     }
 
     @Override
@@ -105,20 +180,38 @@ public class AxolotlEntity extends AnimalEntity {
     }
 
     private static class SwimController extends MovementController {
+
+        private final AxolotlEntity axolotl;
+
         SwimController(AxolotlEntity axolotl) {
             super(axolotl);
+            this.axolotl = axolotl;
         }
 
         @Override
         public void tick() {
+
+            // Keine eigenständige Bewegung beim Totstellen
+            if (axolotl.isPlayingDead()) {
+                action = Action.WAIT;
+                mob.setAIMoveSpeed(0);
+                return;
+            }
+
             if (!mob.isInWater()) {
                 super.tick();
                 return;
             }
+
             mob.setAIMoveSpeed(0);
+
             if (action == Action.MOVE_TO && !mob.getNavigator().noPath()) {
-                Vector3d direction = new Vector3d(posX, posY, posZ).subtract(mob.getPositionVec()).normalize();
-                float yaw = (float) Math.toDegrees(Math.atan2(direction.z, direction.x)) - 90;
+                Vector3d direction = new Vector3d(posX, posY, posZ)
+                        .subtract(mob.getPositionVec()).normalize();
+
+                float yaw = (float) Math.toDegrees(
+                        Math.atan2(direction.z, direction.x)) - 90;
+
                 mob.rotationYaw = limitAngle(mob.rotationYaw, yaw, 30);
                 mob.renderYawOffset = mob.rotationYaw;
                 mob.setMotion(mob.getMotion().add(direction.scale(speed * 0.02)));
@@ -147,16 +240,59 @@ public class AxolotlEntity extends AnimalEntity {
     }
 
     @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        float healthBefore = this.getHealth();
+
+        boolean damaged = super.attackEntityFrom(source, amount);
+
+        if (damaged
+                && !world.isRemote
+                && this.isAlive()
+                && this.isInWater()
+                && !this.isPlayingDead()
+                && source.getTrueSource() != null
+                && source != DamageSource.DRYOUT
+                && this.rand.nextInt(3) == 0
+                && (this.rand.nextInt(3) < amount
+                || healthBefore / this.getMaxHealth() < 0.5F)) {
+
+            this.playDeadTicks = PLAY_DEAD_DURATION;
+            this.setPlayingDead(true);
+            this.addPotionEffect(
+                    new EffectInstance(Effects.REGENERATION, PLAY_DEAD_DURATION, 0)
+            );
+            this.clearEnemyTargets();
+        }
+
+        return damaged;
+    }
+
+    @Override
     public void baseTick() {
         int previousAir = getAir();
         super.baseTick();
+
         if (isAlive() && !world.isRemote) {
+
+            // Bestehende Austrocknungslogik
             int air = isWet() ? DRY_TICKS : previousAir - 1;
+
             if (air <= -20) {
                 attackEntityFrom(DamageSource.DRYOUT, 2);
                 air = 0;
             }
+
             setAir(air);
+
+            // Totstell-Timer
+            if (playDeadTicks > 0) {
+                playDeadTicks--;
+
+                if (playDeadTicks == 0 || !isInWater()) {
+                    playDeadTicks = 0;
+                    setPlayingDead(false);
+                }
+            }
         }
     }
 
@@ -164,10 +300,19 @@ public class AxolotlEntity extends AnimalEntity {
     protected void registerData() {
         super.registerData();
         dataManager.register(VARIANT, 0);
+        dataManager.register(PLAYING_DEAD, false);
     }
 
     public int getVariant() {
         return dataManager.get(VARIANT);
+    }
+
+    public boolean isPlayingDead() {
+        return dataManager.get(PLAYING_DEAD);
+    }
+
+    private void setPlayingDead(boolean playingDead) {
+        dataManager.set(PLAYING_DEAD, playingDead);
     }
 
     @Override

@@ -46,18 +46,62 @@ public class AxolotlModel extends SegmentedModel<AxolotlEntity> {
     }
 
     @Override
-    public void setRotationAngles(AxolotlEntity entity, float stride, float movement, float ticks, float yaw, float pitch) {
+    public void setRotationAngles(AxolotlEntity entity, float stride,
+                                  float movement, float ticks,
+                                  float yaw, float pitch) {
+
+        // Zusätzliche Rotationen zurücksetzen
+        body.rotateAngleX = 0;
+        body.rotateAngleZ = 0;
+        head.rotateAngleZ = 0;
+        tail.rotateAngleX = 0;
+        tail.rotateAngleZ = 0;
+
+        // Totstellanimation
+        if (entity.isPlayingDead()) {
+
+            body.rotateAngleX = -0.15F;
+            body.rotateAngleY = 0;
+            body.rotateAngleZ = 1.35F;
+
+            head.rotateAngleX = 0.1F;
+            head.rotateAngleY = 0;
+            head.rotateAngleZ = 0;
+
+            tail.rotateAngleY = 0.1F;
+
+            for (int i = 0; i < legs.length; i++) {
+                float side = i % 2 == 0 ? 1 : -1;
+
+                legs[i].rotateAngleX = 0.6F;
+                legs[i].rotateAngleY = 0;
+                legs[i].rotateAngleZ = -side * 0.3F;
+            }
+
+            return;
+        }
+
+        // Bestehende normale Animationen
         float wave = MathHelper.sin(ticks * 0.18F);
         boolean swimming = entity.isInWater();
+
         head.rotateAngleY = yaw * 0.008F;
         head.rotateAngleX = pitch * 0.008F;
+
         body.rotateAngleY = swimming ? wave * 0.08F : 0;
+
         tail.rotateAngleY = wave * (swimming ? 0.45F : 0.12F);
+
         for (int i = 0; i < legs.length; i++) {
             float side = i % 2 == 0 ? 1 : -1;
+
+            legs[i].rotateAngleY = 0;
             legs[i].rotateAngleZ = -side * 0.8F;
-            legs[i].rotateAngleX = swimming ? 0.8F + wave * 0.12F
-                    : MathHelper.cos(stride * 0.7F) * movement * (i < 2 ? side : -side);
+
+            legs[i].rotateAngleX = swimming
+                    ? 0.8F + wave * 0.12F
+                    : MathHelper.cos(stride * 0.7F)
+                    * movement * (i < 2 ? side : -side);
         }
     }
 }

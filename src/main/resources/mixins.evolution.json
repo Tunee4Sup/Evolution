@@ -6,7 +6,10 @@
   "refmap": "mixins.evolution.refmap.json",
   "mixins": [
     "FireworkRocketEntityMixin",
-    "WorldEntitySpawnerMixin"
+    "WorldEntitySpawnerMixin",
+    "EntityPredicateMixin",
+    "DrownedEntityMixin",
+    "MobEntityMixin"
   ],
   "client": [],
   "server": []
